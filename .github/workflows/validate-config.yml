@@ -20,6 +20,29 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  unit-tests:
+    name: Test the validator
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.13"
+
+      # MapProxy from PyPI at the version swi-mapproxy's Dockerfile builds (MAPPROXY_VERSION).
+      - name: Install MapProxy and the test tools
+        run: python -m pip install --quiet MapProxy==7.0.0 werkzeug pytest pytest-cov
+
+      # Small configurations with a debug source; .coveragerc sets the gate (fail_under).
+      - name: Run the tests with coverage
+        run: python -m pytest -v
+
   images:
     name: Find deployed MapProxy images
     runs-on: ubuntu-latest

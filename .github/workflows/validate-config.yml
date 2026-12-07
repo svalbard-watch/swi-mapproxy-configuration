@@ -53,18 +53,33 @@ jobs:
         with:
           persist-credentials: false
 
+      # Production is the main branch of swi-production-deployment: stack.yml from 3.0.0 on,
+      # compose.yml before. Images published before the organisation was renamed are named
+      # ghcr.io/unis-svalbard-weather-information/...; GHCR now serves them only under
+      # ghcr.io/svalbard-watch/..., so the old prefix is mapped to the new one.
       - name: Find the MapProxy image deployed in production
         id: image
         run: |
           set -euo pipefail
-          curl -fsSL https://raw.githubusercontent.com/UNIS-Svalbard-Weather-Information/swi-production-deployment/main/compose.yml \
-            > "$RUNNER_TEMP/compose.yml"
-          IMAGE="$(grep -oE 'ghcr.io/unis-svalbard-weather-information/swi-mapproxy:[^[:space:]]+' "$RUNNER_TEMP/compose.yml" | head -n 1)"
-          if [ -z "$IMAGE" ]; then
-            echo "::error::no swi-mapproxy image found in swi-production-deployment compose.yml"
+          BASE=https://raw.githubusercontent.com/svalbard-watch/swi-production-deployment/main
+          FILE=""
+          for name in stack.yml compose.yml; do
+            if curl -fsSL "$BASE/$name" > "$RUNNER_TEMP/deployment.yml"; then
+              FILE="$name"
+              break
+            fi
+          done
+          if [ -z "$FILE" ]; then
+            echo "::error::neither stack.yml nor compose.yml found on swi-production-deployment main"
             exit 1
           fi
-          echo "Validating against $IMAGE"
+          IMAGE="$(grep -oE 'ghcr.io/(svalbard-watch|unis-svalbard-weather-information)/swi-mapproxy:[^[:space:]]+' "$RUNNER_TEMP/deployment.yml" | head -n 1)"
+          if [ -z "$IMAGE" ]; then
+            echo "::error::no swi-mapproxy image found in swi-production-deployment $FILE"
+            exit 1
+          fi
+          IMAGE="${IMAGE/ghcr.io\/unis-svalbard-weather-information\//ghcr.io/svalbard-watch/}"
+          echo "Validating against $IMAGE (from $FILE)"
           echo "image=$IMAGE" >> "$GITHUB_OUTPUT"
 
       # Rendered and loaded inside the production image, so envsubst and MapProxy are the

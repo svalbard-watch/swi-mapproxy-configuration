@@ -1,5 +1,5 @@
-"""Load a rendered MapProxy configuration the way production does and ask it for its
-capabilities.
+"""Load a rendered MapProxy configuration the way production does, ask it for its
+capabilities, and check that the demo service is off.
 
 Runs inside the swi-mapproxy image (see .github/workflows/validate-config.yml). Production
 starts uwsgi with ``make_wsgi_app('/mapproxy/config/mapproxy.yaml')``; if that call fails,
@@ -23,6 +23,10 @@ CHECKS = (
     ("WMTS capabilities", "/wmts/1.0.0/WMTSCapabilities.xml"),
 )
 
+# What must stay switched off. MapProxy's demo service publishes HTML pages, with their own
+# scripts and forms, on the app's host name; nothing uses them.
+ABSENT = (("Demo service off", "/demo/"),)
+
 
 def main(path):
     client = Client(make_wsgi_app(path, ignore_config_warnings=False))
@@ -31,6 +35,11 @@ def main(path):
         response = client.get(url)
         ok = response.status_code == 200 and response.data.lstrip().startswith(b"<")
         print(f"{'OK  ' if ok else 'FAIL'} {name} ({response.status_code}, {len(response.data)} bytes)")
+        failed = failed or not ok
+    for name, url in ABSENT:
+        response = client.get(url)
+        ok = response.status_code == 404
+        print(f"{'OK  ' if ok else 'FAIL'} {name} ({response.status_code})")
         failed = failed or not ok
     return 1 if failed else 0
 

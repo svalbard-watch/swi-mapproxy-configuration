@@ -66,7 +66,7 @@ class ValidateConfigTest(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertEqual(
             [line.split(" (")[0] for line in lines],
-            ["OK   WMS capabilities", "OK   WMTS capabilities"],
+            ["OK   WMS capabilities", "OK   WMTS capabilities", "OK   Demo service off"],
         )
         self.assertRegex(lines[0], r"\(200, \d+ bytes\)$")
 
@@ -75,6 +75,16 @@ class ValidateConfigTest(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertTrue(lines[0].startswith("OK   WMS capabilities"))
         self.assertTrue(lines[1].startswith("FAIL WMTS capabilities (404,"))
+
+    def test_the_demo_service_fails_its_check(self):
+        code, lines = self.run_main(self.config(SERVICES + "  demo:\n" + LAYERS))
+        self.assertEqual(code, 1)
+        self.assertEqual(lines[2], "FAIL Demo service off (200)")
+
+    def test_the_repository_configuration_has_no_demo_service(self):
+        text = (ROOT / "mapproxy.yaml").read_text(encoding="utf-8")
+        services = text.split("\nservices:\n", 1)[1].split("\n\n", 1)[0]
+        self.assertNotRegex(services, r"(?m)^  demo:")
 
     def test_an_unknown_cache_stops_the_load(self):
         broken = SERVICES + LAYERS.replace("sources: [debug_cache]", "sources: [no_such_cache]")
